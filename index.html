@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#176b55">
+<title>포고 이름 생성기</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--green:#176b55;--mint:#e8f5ef;--ink:#1c2925;--muted:#75817c;--line:#dce5e0;--bg:#f5f8f6;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+header{background:var(--green);color:white;padding:22px 18px 18px}header h1{font-size:21px;margin:0 0 5px}header p{font-size:12px;margin:0;opacity:.85}
+main{max-width:650px;margin:auto;padding:15px 14px 40px}
+.card{background:white;border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 13px;box-shadow:0 2px 9px #173e2a08}
+.label{font-size:13px;font-weight:750;margin:0 0 10px;display:flex;align-items:center;gap:7px}
+.step{display:inline-grid;place-items:center;width:23px;height:23px;border-radius:8px;background:var(--mint);color:var(--green);font-size:12px}
+.result{display:flex;gap:9px;align-items:center}.result output{flex:1;font-size:23px;font-weight:800;letter-spacing:.2px;overflow-wrap:anywhere;min-height:36px}
+button,select,input{font:inherit}button{border:0;border-radius:12px;background:var(--green);color:white;padding:11px 14px;font-weight:700;cursor:pointer}
+button.secondary{background:#edf3ef;color:#254338}button.active{background:var(--green);color:white}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1;min-width:85px}
+select,input{width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;padding:13px;color:var(--ink);outline-color:var(--green)}
+.field{margin-top:10px}.hint{font-size:11px;color:var(--muted);line-height:1.5;margin:8px 1px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+nav{display:flex;gap:8px;margin-bottom:13px}nav button{flex:1}
+.hidden{display:none!important}.status{font-size:12px;color:var(--muted);margin-top:7px}
+.alias-item{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:10px 0;font-size:13px}.alias-item span:first-child{flex:1}
+.alias-item input{width:105px;padding:8px}
+.small{font-size:12px;padding:8px 10px}.move-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:310px;overflow:auto;padding:2px}.move-grid button{background:#edf3ef;color:#254338;font-size:13px;padding:10px 8px;min-width:0;overflow-wrap:anywhere}.move-grid button.selected{background:var(--green);color:white}.section-title{font-size:12px;font-weight:750;color:var(--muted);margin:12px 0 7px}.pokemon-suggestions{display:none;max-height:270px;overflow:auto;border:1px solid var(--line);border-radius:12px;margin-top:7px;background:#fff}.pokemon-suggestions.open{display:block}.pokemon-suggestions button{display:block;width:100%;text-align:left;border-radius:0;background:#fff;color:var(--ink);border-bottom:1px solid var(--line);padding:11px 12px;font-weight:600}.pokemon-suggestions button:last-child{border-bottom:0}.pokemon-suggestions button:active,.pokemon-suggestions button:hover{background:var(--mint)}.suggestion-sub{display:block;color:var(--muted);font-size:11px;font-weight:400;margin-top:2px}.warning{background:#fff8e7;border:1px solid #f0dfb5;color:#765a18;padding:10px;border-radius:12px;font-size:12px;line-height:1.5}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:5px}
+</style>
+</head>
+<body>
+<header><h1>포고 이름 생성기</h1><p>리그와 기술을 선택해 닉네임을 만들어요.</p></header>
+<main>
+<nav><button id="tabMake" class="active">이름 생성</button><button id="tabAlias" class="secondary">기술 약칭 설정</button></nav>
+<section id="make">
+<div class="card">
+<div class="label">생성된 이름</div>
+<div class="result"><output id="result">S(h)섀볼/오폭</output><button id="copy">복사</button></div>
+<div class="status" id="copyStatus">선택한 내용이 자동으로 반영됩니다.</div>
+</div>
+<div class="card">
+<div class="label"><span class="step">1</span> 리그 선택</div>
+<div class="row" id="league"><button data-value="S" class="active">슈퍼리그</button><button data-value="H" class="secondary">하이퍼리그</button><button data-value="M" class="secondary">마스터리그</button></div>
+</div>
+<div class="card">
+<div class="label">포켓몬 선택</div>
+<input id="pokemonSearch" autocomplete="off" placeholder="포켓몬 이름 앞글자 검색 (예: 자, 디아)">
+<div id="pokemonSuggestions" class="pokemon-suggestions" role="listbox"></div>
+<datalist id="pokemonList" class="hidden"></datalist>
+<div class="status" id="dataStatus">포켓몬을 검색해 선택하세요. 최초 데이터 로딩에는 인터넷 연결이 필요합니다.</div>
+</div>
+<div class="card">
+<div class="label"><span class="step">2</span> 노말어택</div>
+<div id="fastChoices" class="move-grid"><div class="hint">포켓몬을 먼저 선택하세요.</div></div>
+<div class="hint">선택한 기술의 첫 글자가 이름에 반영됩니다.</div>
+</div>
+<div class="card">
+<div class="label"><span class="step">3</span> 스페셜어택 1</div>
+<div id="charged1Choices" class="move-grid"><div class="hint">포켓몬을 먼저 선택하세요.</div></div>
+</div>
+<div class="card">
+<div class="label"><span class="step">4</span> 스페셜어택 2</div>
+<div id="charged2Choices" class="move-grid"><div class="hint">포켓몬을 먼저 선택하세요.</div></div>
+</div>
+<div class="warning">포켓몬을 선택하면 배울 수 있는 노말어택과 스페셜어택이 버튼으로 표시됩니다.</div>
+</section>
+<section id="aliases" class="hidden">
+<div class="card">
+<div class="label">기술 약칭 추가 / 수정</div>
+<div class="field"><input id="aliasMove" placeholder="기술 이름 (예: 섀도볼)"></div>
+<div class="field"><input id="aliasShort" placeholder="약칭 (예: 섀볼)"></div>
+<div class="field"><button id="saveAlias" style="width:100%">약칭 저장</button></div>
+<p class="hint">입력한 기술 이름과 일치할 때 지정한 약칭을 사용합니다.</p>
+</div>
+<div class="card"><div class="label">저장된 약칭</div><div id="aliasList"></div></div>
+</section>
+<footer>설정은 이 기기의 브라우저에 저장됩니다.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let league='S', pokemonData=[], allFast=[], allCharged=[], selectedPokemon=null;
+let selectedFast='', selectedCharge1='', selectedCharge2='';
+let aliases=JSON.parse(localStorage.getItem('pogoAliases')||'{}');
+// 자주 쓰이는 기술은 기본 약칭을 제공하되, 사용자가 저장한 약칭은 덮어쓰지 않습니다.
+const demoAliases={
+'섀도볼':'섀볼','Shadow Ball':'섀볼','SHADOW_BALL':'섀볼',
+'오물폭탄':'오폭','Sludge Bomb':'오폭','SLUDGE_BOMB':'오폭',
+'열사의대지':'열사','Scorching Sands':'열사','SCORCHING_SANDS':'열사',
+'스톤샤워':'스샤','Rock Slide':'스샤','ROCK_SLIDE':'스샤',
+'하이드로캐논':'하캐','Hydro Cannon':'하캐','HYDRO_CANNON':'하캐',
+'하이드로펌프':'하펌','Hydro Pump':'하펌','HYDRO_PUMP':'하펌',
+'블라스트번':'블번','Blast Burn':'블번','BLAST_BURN':'블번',
+'하드플랜트':'하플','Frenzy Plant':'하플','FRENZY_PLANT':'하플',
+'코멧펀치':'코멧','Meteor Mash':'코멧','METEOR_MASH':'코멧',
+'와일드볼트':'와볼','Wild Charge':'와볼','WILD_CHARGE':'와볼',
+'인파이트':'인파','Close Combat':'인파','CLOSE_COMBAT':'인파',
+'파동탄':'파동','Aura Sphere':'파동','AURA_SPHERE':'파동',
+'단애의칼':'단칼','Precipice Blades':'단칼','PRECIPICE_BLADES':'단칼',
+'사이코브레이크':'사브','Psystrike':'사브','PSYSTRIKE':'사브',
+'눈사태':'눈사','Avalanche':'눈사','AVALANCHE':'눈사',
+'역린':'역린','Outrage':'역린','OUTRAGE':'역린',
+'드래곤크루':'드크','Dragon Claw':'드크','DRAGON_CLAW':'드크',
+'브레이브버드':'브버','Brave Bird':'브버','BRAVE_BIRD':'브버',
+'냉동빔':'냉빔','Ice Beam':'냉빔','ICE_BEAM':'냉빔',
+'10만볼트':'10만','Thunderbolt':'10만','THUNDERBOLT':'10만',
+'지진':'지진','Earthquake':'지진','EARTHQUAKE':'지진',
+'스톤에지':'스엣','Stone Edge':'스엣','STONE_EDGE':'스엣',
+'세차게휘두르기':'세휘','Brutal Swing':'세휘','BRUTAL_SWING':'세휘'
+};
+for(const [k,v] of Object.entries(demoAliases)) if(!(k in aliases)) aliases[k]=v;
+localStorage.setItem('pogoAliases',JSON.stringify(aliases));
+const pokemonKo=new Map(Object.entries(JSON.parse(localStorage.getItem('pogoPokemonKo')||'{}'))), moveKo=new Map(Object.entries(JSON.parse(localStorage.getItem('pogoMoveKo')||'{}')));
+// PokeAPI 번역 누락에 대비한 주요 기술명 보완
+const manualMoveKo={
+'Dragon Breath':'용의숨결','Force Palm':'발경','Wing Attack':'날개치기','Fire Spin':'회오리불꽃','Ember':'불꽃세례','Scratch':'할퀴기','Fire Fang':'불꽃엄니','Air Slash':'에어슬래시','Counter':'카운터','Bullet Punch':'불릿펀치','Power-Up Punch':'그로우펀치','Aura Sphere':'파동탄','Shadow Ball':'섀도볼','Sludge Bomb':'오물폭탄','Scorching Sands':'열사의대지','Hydro Cannon':'하이드로캐논','Hydro Pump':'하이드로펌프','Surf':'파도타기','Water Gun':'물대포','Waterfall':'폭포오르기','Mud Shot':'머드샷','Mud-Slap':'진흙뿌리기','Earthquake':'지진','Precipice Blades':'단애의칼','Rock Slide':'스톤샤워','Stone Edge':'스톤에지','Smack Down':'떨어뜨리기','Rock Throw':'돌떨구기','Rock Wrecker':'암석포','Frenzy Plant':'하드플랜트','Vine Whip':'덩굴채찍','Razor Leaf':'잎날가르기','Leaf Blade':'리프블레이드','Solar Beam':'솔라빔','Energy Ball':'에너지볼','Bullet Seed':'씨기관총','Thunder Shock':'전기쇼크','Volt Switch':'볼트체인지','Thunder Fang':'번개엄니','Thunderbolt':'10만볼트','Wild Charge':'와일드볼트','Discharge':'방전','Spark':'스파크','Metal Claw':'메탈클로','Steel Wing':'강철날개','Meteor Mash':'코멧펀치','Iron Head':'아이언헤드','Flash Cannon':'러스터캐논','Psycho Cut':'사이코커터','Confusion':'염동력','Zen Headbutt':'사념의박치기','Psystrike':'사이코브레이크','Psychic':'사이코키네시스','Future Sight':'미래예지','Psycho Boost':'사이코부스트','Lick':'핥기','Shadow Claw':'섀도클로','Hex':'병상첨병','Astonish':'놀래키기','Snarl':'바크아웃','Bite':'물기','Brutal Swing':'세차게휘두르기','Crunch':'깨물어부수기','Dark Pulse':'악의파동','Dragon Tail':'드래곤테일','Outrage':'역린','Dragon Claw':'드래곤크루','Draco Meteor':'용성군','Ice Shard':'얼음뭉치','Powder Snow':'눈싸라기','Frost Breath':'얼음숨결','Ice Fang':'얼음엄니','Avalanche':'눈사태','Ice Beam':'냉동빔','Blizzard':'눈보라','Icy Wind':'얼어붙은바람','Charm':'애교부리기','Fairy Wind':'요정의바람','Dazzling Gleam':'매지컬샤인','Play Rough':'치근거리기','Close Combat':'인파이트','Low Kick':'안다리걸기','Karate Chop':'태권당수','Rock Smash':'바위깨기','Dynamic Punch':'폭발펀치','Double Iron Bash':'더블펀처','Focus Blast':'기합구슬','Aura Sphere':'파동탄','Poison Jab':'독찌르기','Poison Sting':'독침','Acid':'용해액','Sludge Wave':'오물웨이브','Gunk Shot':'더스트슈트','Bug Bite':'벌레먹기','Fury Cutter':'연속자르기','X-Scissor':'시저크로스','Bug Buzz':'벌레의야단법석','Air Cutter':'에어커터','Brave Bird':'브레이브버드','Fly':'공중날기','Overheat':'오버히트','Flamethrower':'화염방사','Blast Burn':'블라스트번','Blaze Kick':'블레이즈킥','Fire Blast':'불대문자','Flame Charge':'니트로차지','Ancient Power':'원시의힘','Power Gem':'파워젬','Magma Storm':'마그마스톰','Shadow Punch':'섀도펀치','Poltergeist':'폴터가이스트','Night Slash':'깜짝베기','Payback':'보복','Foul Play':'속임수','Body Slam':'누르기','Hyper Beam':'파괴광선','Return':'은혜갚기','Frustration':'화풀이','Weather Ball':'웨더볼','Yawn':'하품','Lock-On':'록온','Tackle':'몸통박치기','Quick Attack':'전광석화','Take Down':'돌진','Double Kick':'두번치기','Low Sweep':'로킥','Brick Break':'깨트리다','Cross Chop':'크로스촙','Dynamic Punch':'폭발펀치','Double Iron Bash':'더블펀처','Submission':'지옥의바퀴','Heavy Slam':'헤비봄버','Gyro Ball':'자이로볼','Magnet Bomb':'마그넷봄','Mirror Shot':'미러샷','Flash Cannon':'러스터캐논','Signal Beam':'시그널빔','Seed Bomb':'씨폭탄','Power Whip':'파워휩','Leaf Storm':'리프스톰','Grass Knot':'풀묶기','Aqua Tail':'아쿠아테일','Aqua Jet':'아쿠아제트','Water Pulse':'물의파동','Octazooka':'대포무노포','Muddy Water':'탁류','Scald':'열탕','Surf':'파도타기','Drill Run':'드릴라이너','Sand Tomb':'모래지옥','Earth Power':'대지의힘','Bulldoze':'땅고르기','High Horsepower':'10만마력','Wildbolt Storm':'번개폭풍','Thunder':'번개','Zap Cannon':'전자포','Parabolic Charge':'파라볼라차지','Disarming Voice':'차밍보이스','Moonblast':'문포스','Draining Kiss':'드레인키스','Megahorn':'메가혼','Lunge':'덤벼들기','Pounce':'덤벼들기','Pollen Puff':'꽃가루경단','Mystical Fire':'매지컬플레임','Shadow Force':'섀도다이브','Origin Pulse':'근원의파동',
+'Breaking Swipe':'와이드브레이커','Breaking_Swipe':'와이드브레이커','Dragon Ascent':'화룡점정',
+'Pounce':'덤벼들기','Lunge':'덤벼들기','Power-Up Punch':'그로우펀치',
+'Rock Tomb':'암석봉인','Rock Blast':'락블레스트','Stone Edge':'스톤에지',
+'Giga Impact':'기가임팩트','Play Rough':'치근거리기','Discharge':'방전',
+'Wildbolt Storm':'번개폭풍','Thunder Punch':'번개펀치','Fire Punch':'불꽃펀치',
+'Ice Punch':'냉동펀치','Drain Punch':'드레인펀치','Power Whip':'파워휩',
+'Venoshock':'베놈쇼크','Poison Fang':'독엄니','Cross Poison':'크로스포이즌',
+'Bug Buzz':'벌레의야단법석','Megahorn':'메가혼','First Impression':'만나자마자',
+'Brutal Swing':'세차게휘두르기','Foul Play':'속임수','Payback':'보복',
+'Night Slash':'깜짝베기','Shadow Sneak':'야습','Shadow Ball':'섀도볼',
+'Psychic Fangs':'사이코팽','Psycho Cut':'사이코커터','Psycho Boost':'사이코부스트',
+'Venoshock':'베놈쇼크','Sludge':'오물공격','Sludge Wave':'오물웨이브',
+'Flame Wheel':'화염자동차','Fire Blast':'불대문자','Overheat':'오버히트',
+'Flame Charge':'니트로차지','Heat Wave':'열풍','Blast Burn':'블라스트번',
+'Water Pulse':'물의파동','Aqua Tail':'아쿠아테일','Liquidation':'아쿠아브레이크',
+'Origin Pulse':'근원의파동','Muddy Water':'탁류','Scald':'열탕',
+'Leaf Tornado':'그래스믹서','Grass Knot':'풀묶기','Seed Bomb':'씨폭탄',
+'Energy Ball':'에너지볼','Solar Beam':'솔라빔','Leaf Storm':'리프스톰',
+'Bulldoze':'땅고르기','Earth Power':'대지의힘','Drill Run':'드릴라이너',
+'High Horsepower':'10만마력','Sand Tomb':'모래지옥','Precipice Blades':'단애의칼',
+'Zap Cannon':'전자포','Thunder':'번개','Volt Tackle':'볼트태클',
+'Wild Charge':'와일드볼트','Parabolic Charge':'파라볼라차지',
+'Flash Cannon':'러스터캐논','Iron Head':'아이언헤드','Gyro Ball':'자이로볼',
+'Rock Wrecker':'암석포','Meteor Beam':'메테오빔','Power Gem':'파워젬',
+'Ancient Power':'원시의힘','Air Slash':'에어슬래시','Hurricane':'폭풍',
+'Sky Attack':'불새','Fly':'공중날기','Aerial Ace':'제비반환',
+'Body Slam':'누르기','Hyper Beam':'파괴광선','Return':'은혜갚기',
+'Frustration':'화풀이','Weather Ball':'웨더볼','Icy Wind':'얼어붙은바람',
+'Blizzard':'눈보라','Avalanche':'눈사태','Icicle Spear':'고드름침',
+'Charm':'애교부리기','Moonblast':'문포스','Dazzling Gleam':'매지컬샤인',
+'Play Rough':'치근거리기','Disarming Voice':'차밍보이스','Misty Terrain':'미스트필드',
+'Focus Blast':'기합구슬','Dynamic Punch':'폭발펀치','Double Iron Bash':'더블펀처','Close Combat':'인파이트',
+'Cross Chop':'크로스촙','Aura Sphere':'파동탄','Sacred Sword':'성스러운칼',
+'Low Sweep':'로킥','Brick Break':'깨트리다','Power-Up Punch':'그로우펀치',
+'Fell Stinger':'엑스가위','X-Scissor':'시저크로스','Bug Bite':'벌레먹기',
+'Fury Cutter':'연속자르기','Signal Beam':'시그널빔','Pollen Puff':'꽃가루경단',
+'Yawn':'하품','Lock-On':'록온','Tackle':'몸통박치기','Quick Attack':'전광석화',
+'Waterfall':'폭포오르기','Smack Down':'떨어뜨리기','Rock Throw':'돌떨구기',
+'Karate Chop':'태권당수','Force Palm':'발경','Dragon Breath':'용의숨결',
+'Fury Cutter':'연속자르기','Sucker Punch':'기습','Pound':'막치기','Cut':'풀베기','Splash':'튀어오르기','Transform':'변신',
+'Charge Beam':'차지빔','Infestation':'엉겨붙기','Struggle Bug':'벌레의저항','Extrasensory':'신통력','Hidden Power':'잠재파워','Present':'프레젠트',
+'Gust':'바람일으키기','Incinerate':'불태우기','Stomp':'짓밟기','Twister':'회오리','Ominous Wind':'괴상한바람','Psyshock':'사이코쇼크',
+'Dragon Pulse':'용의파동','Last Resort':'뒀다쓰기','Brine':'소금물','Aeroblast':'에어로블라스트','Aeroblast++':'에어로블라스트++',
+'Sacred Fire':'성스러운불꽃','Sacred Fire++':'성스러운불꽃++','Synchronoise':'싱크로노이즈','Mist Ball':'미스트볼','Acrobatics':'애크러뱃',
+'Ice Punch':'냉동펀치','Thunder Punch':'번개펀치','Fire Punch':'불꽃펀치','Superpower':'엄청난힘','Rock Tomb':'암석봉인','Swift':'스피드스타',
+'Shadow Bone':'섀도본','Rage Fist':'분노의주먹','Water Shuriken':'물수리검','Magical Leaf':'매지컬리프','Rollout':'구르기',
+'Geomancy':'지오컨트롤','Fairy Wind':'요정의바람','Leafage':'나뭇잎','Venoshock':'베놈쇼크','Cross Poison':'크로스포이즌',
+'Poison Fang':'독엄니','First Impression':'만나자마자','Mystical Fire':'매지컬플레임','Shadow Force':'섀도다이브',
+'Liquidation':'아쿠아브레이크','Leaf Tornado':'그래스믹서','Meteor Beam':'메테오빔','Sky Attack':'불새','Hurricane':'폭풍',
+'Heat Wave':'열풍','Icicle Spear':'고드름침','Draining Kiss':'드레인키스','Misty Terrain':'미스트필드',
+'Sacred Sword':'성스러운칼','Fell Stinger':'엑스가위','Obstruct':'블로킹','Triple Axel':'트리플악셀',
+'Icicle Crash':'고드름떨구기','Chilling Water':'찬물끼얹기','Trailblaze':'개척하기','Psyblade':'사이코블레이드'
+};
+Object.entries(manualMoveKo).forEach(([en,ko])=>{if(!moveKo.has(en))moveKo.set(en,ko)});
+
+// 전체 노말어택 한국어명 보강 사전: 데이터 피드/번역 API 누락 여부와 관계없이 약칭 첫 글자를 계산합니다.
+const auditedFastMoveKo={
+'Acid':'용해액','Air Slash':'에어슬래시','Astonish':'놀래키기','Bite':'물기','Bubble':'거품','Bug Bite':'벌레먹기',
+'Bullet Punch':'불릿펀치','Bullet Seed':'씨기관총','Charge Beam':'차지빔','Charm':'애교부리기','Confusion':'염동력','Counter':'카운터',
+'Cut':'풀베기','Double Kick':'두번차기','Dragon Breath':'용의숨결','Dragon Tail':'드래곤테일','Ember':'불꽃세례',
+'Extrasensory':'신통력','Fairy Wind':'요정의바람','Feint Attack':'속여때리기','Fire Fang':'불꽃엄니','Fire Spin':'회오리불꽃',
+'Force Palm':'발경','Frost Breath':'얼음숨결','Fury Cutter':'연속자르기','Geomancy':'지오컨트롤','Gust':'바람일으키기',
+'Hex':'병상첨병','Hidden Power':'잠재파워','Ice Fang':'얼음엄니','Ice Shard':'얼음뭉치','Incinerate':'불태우기',
+'Infestation':'엉겨붙기','Iron Tail':'아이언테일','Karate Chop':'태권당수','Leafage':'나뭇잎','Lick':'핥기',
+'Lock-On':'록온','Low Kick':'안다리걸기','Magical Leaf':'매지컬리프','Metal Claw':'메탈클로','Metal Sound':'메탈사운드',
+'Mud Shot':'머드샷','Mud-Slap':'진흙뿌리기','Peck':'쪼기','Poison Jab':'독찌르기','Poison Sting':'독침',
+'Pound':'막치기','Powder Snow':'눈싸라기','Present':'프레젠트','Psycho Cut':'사이코커터','Psywave':'사이코웨이브',
+'Quick Attack':'전광석화','Razor Leaf':'잎날가르기','Rock Smash':'바위깨기','Rock Throw':'돌떨구기','Rollout':'구르기',
+'Sand Attack':'모래뿌리기','Scratch':'할퀴기','Shadow Claw':'섀도클로','Smack Down':'떨어뜨리기','Snarl':'바크아웃',
+'Spark':'스파크','Splash':'튀어오르기','Steel Wing':'강철날개','Struggle Bug':'벌레의저항','Sucker Punch':'기습',
+'Tackle':'몸통박치기','Take Down':'돌진','Thunder Fang':'번개엄니','Thunder Shock':'전기쇼크','Transform':'변신',
+'Vine Whip':'덩굴채찍','Volt Switch':'볼트체인지','Water Gun':'물대포','Water Shuriken':'물수리검','Waterfall':'폭포오르기',
+'Wing Attack':'날개치기','Yawn':'하품','Zen Headbutt':'사념의박치기'
+};
+Object.entries(auditedFastMoveKo).forEach(([en,ko])=>{manualMoveKo[en]=ko;moveKo.set(en,ko)});
+localStorage.setItem('pogoMoveKo',JSON.stringify(Object.fromEntries(moveKo))); 
+// PoGoAPI current_pokemon_moves는 일부 전용/폼 전용 기술을 기술 풀에서 제외하므로 폼별 오버레이로 보완합니다.
+const signatureChargedMoves={
+ 'Zacian|Crowned_Sword':['Behemoth Blade'],
+ 'Zamazenta|Crowned_Shield':['Behemoth Bash'],
+ 'Necrozma|Dusk_Mane':['Sunsteel Strike'],
+ 'Necrozma|Dawn_Wings':['Moongeist Beam'],
+ 'Kyurem|Black':['Freeze Shock'],
+ 'Kyurem|White':['Ice Burn'],
+ 'Dialga|Origin':['Roar of Time'],
+ 'Palkia|Origin':['Spacial Rend'],
+ 'Keldeo|Resolute':['Secret Sword']
+};
+// API의 폼 표기가 공백/언더스코어/축약형으로 달라져도 전용기를 연결합니다.
+const signatureFormAliases={
+ 'Zacian|Crowned_Sword':['crownedsword','crowned'], 'Zamazenta|Crowned_Shield':['crownedshield','crowned'],
+ 'Necrozma|Dusk_Mane':['duskmane'], 'Necrozma|Dawn_Wings':['dawnwings'],
+ 'Kyurem|Black':['black'], 'Kyurem|White':['white'],
+ 'Dialga|Origin':['origin'], 'Palkia|Origin':['origin'], 'Keldeo|Resolute':['resolute','ordinary']
+};
+function signatureExtras(p){
+ const species=norm(p.pokemon_name), form=norm(String(p.form||''));
+ const out=[];
+ for(const [key,moves] of Object.entries(signatureChargedMoves)){
+  const [sp,fo]=key.split('|');
+  if(norm(sp)!==species)continue;
+  const aliases=signatureFormAliases[key]||[norm(fo)];
+  if(aliases.some(a=>form===a||form.includes(a)||a.includes(form)&&form.length>3))out.push(...moves);
+ }
+ // 케르디오의 신비의칼은 폼에 상관없이 전용 기술 목록에 포함
+ if(species==='keldeo')out.push('Secret Sword');
+ return [...new Set(out)];
+}
+const signatureMoveKo={
+ 'Behemoth Blade':'거수참','Behemoth Bash':'거수탄','Sunsteel Strike':'메테오드라이브',
+ 'Moongeist Beam':'섀도레이','Freeze Shock':'프리즈볼트','Ice Burn':'콜드플레어',
+ 'Roar of Time':'시간의포효','Spacial Rend':'공간절단','Secret Sword':'신비의칼'
+};
+Object.entries(signatureMoveKo).forEach(([en,ko])=>{manualMoveKo[en]=ko;moveKo.set(en,ko)});
+
+const norm=s=>(s||'').toLocaleLowerCase().replace(/[\s._'’()-]/g,'');
+function saveAliases(){localStorage.setItem('pogoAliases',JSON.stringify(aliases));renderAliases();update()}
+function getMoveKo(name){
+ if(!name)return '';
+ const key=norm(name);
+ for(const [en,ko] of Object.entries(manualMoveKo)) if(norm(en)===key)return ko;
+ const cached=moveKo.get(name);
+ return cached && /[가-힣]/.test(cached) ? cached : '';
+}
+function getAlias(name,ko){return aliases[name]||aliases[ko]||Object.entries(aliases).find(([k])=>norm(k)===norm(name)||norm(k)===norm(ko))?.[1]||''}
+function shortName(name){const ko=getMoveKo(name)||fallbackMoveKo(name);return getAlias(name,ko)||ko}
+function initial(name,rawName=''){if(!name)return '';if(name==='용의숨결'||rawName==='Dragon Breath')return 'y';const first=Array.from(name.trim())[0],code=first.charCodeAt(0)-0xAC00;if(code>=0&&code<=11171){const initials=['g','kk','n','d','tt','r','m','b','pp','s','ss','','j','jj','ch','k','t','p','h'];const result=initials[Math.floor(code/588)];return result||String(rawName||first).trim().charAt(0).toLowerCase();}return first.toLowerCase()}
+function update(){ $('result').textContent=league+(selectedFast?'('+initial(getMoveKo(selectedFast)||moveLabel(selectedFast),selectedFast) +')':'')+(selectedCharge1?shortName(selectedCharge1):'')+(selectedCharge2?'/'+shortName(selectedCharge2):'') }
+document.querySelectorAll('#league button').forEach(b=>b.onclick=()=>{league=b.dataset.value;document.querySelectorAll('#league button').forEach(x=>x.className=x===b?'active':'secondary');update()});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('result').textContent);$('copyStatus').textContent='복사했어요!'}catch(e){$('copyStatus').textContent='복사 권한이 없어요. 이름을 길게 눌러 복사해주세요.'}};
+$('tabMake').onclick=()=>{$('make').classList.remove('hidden');$('aliases').classList.add('hidden');$('tabMake').className='active';$('tabAlias').className='secondary'};
+$('tabAlias').onclick=()=>{$('aliases').classList.remove('hidden');$('make').classList.add('hidden');$('tabAlias').className='active';$('tabMake').className='secondary';renderAliases()};
+$('saveAlias').onclick=()=>{let m=$('aliasMove').value.trim(),s=$('aliasShort').value.trim();if(!m||!s)return alert('기술 이름과 약칭을 모두 입력해주세요.');aliases[m]=s;saveAliases();$('aliasMove').value='';$('aliasShort').value=''};
+function renderAliases(){let box=$('aliasList');if(!box)return;box.innerHTML='';Object.entries(aliases).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([m,s])=>{let d=document.createElement('div');d.className='alias-item';let name=document.createElement('span');name.textContent=m;let inp=document.createElement('input');inp.value=s;inp.setAttribute('aria-label',m+' 약칭');inp.onchange=()=>{aliases[m]=inp.value.trim();localStorage.setItem('pogoAliases',JSON.stringify(aliases));update()};let del=document.createElement('button');del.className='secondary small';del.textContent='삭제';del.onclick=()=>{delete aliases[m];saveAliases()};d.append(name,inp,del);box.append(d)})}
+const formKo={normal:'',origin:'오리진폼',altered:'어나더폼',hero:'영웅폼',crowned_sword:'검왕폼',crowned_shield:'방패왕폼',black:'블랙폼',white:'화이트폼',therian:'영물폼',incarnate:'화신폼',attack:'어택폼',defense:'디펜스폼',speed:'스피드폼',complete:'퍼펙트폼',dusk_mane:'황혼의갈기',dawn_wings:'새벽의날개',ultra:'울트라폼',primal:'원시회귀',sky:'스카이폼',land:'랜드폼',wash:'워시폼',fan:'선풍폼',frost:'프로스트폼',heat:'히트폼',mow:'커트폼',sandy:'모래땅폼',trash:'쓰레기폼',plant:'초목폼',sunny:'태양폼',rainy:'빗방울폼',snowy:'설운폼',confined:'속박폼',unbound:'해방폼',resolute:'각오폼'};
+function formLabel(form){if(!form||norm(form)==='normal')return '';const key=String(form).trim().toLowerCase().replace(/[ -]/g,'_');return formKo[key]||String(form).replace(/_/g,' ')+'폼'}
+function displayPokemon(p){const ko=pokemonKo.get(p.pokemon_name)||p.pokemon_name;const f=formLabel(p.form);return ko+(f?' ('+f+')':'')}
+function findPokemon(q){const n=norm(q);return pokemonData.find(p=>norm(displayPokemon(p))===n||norm(p.pokemon_name)===n||norm(pokemonKo.get(p.pokemon_name))===n||norm((pokemonKo.get(p.pokemon_name)||p.pokemon_name)+' '+formLabel(p.form))===n)}
+function searchPokemon(q){const n=norm(q);if(!n)return [];return pokemonData.filter(p=>{const names=[displayPokemon(p),p.pokemon_name,pokemonKo.get(p.pokemon_name)||'',(pokemonKo.get(p.pokemon_name)||p.pokemon_name)+' '+formLabel(p.form)];return names.some(v=>norm(v).startsWith(n))}).slice(0,18)}
+function renderPokemonSuggestions(){const box=$('pokemonSuggestions'),q=$('pokemonSearch').value.trim();box.innerHTML='';if(!q){box.classList.remove('open');return}const found=searchPokemon(q);if(!found.length){box.classList.remove('open');return}found.forEach(p=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.innerHTML='';const title=document.createElement('span');title.textContent=displayPokemon(p);b.append(title);const sub=document.createElement('span');sub.className='suggestion-sub';sub.textContent=p.form&&formLabel(p.form)?formLabel(p.form):'포켓몬';b.append(sub);b.onclick=()=>selectPokemon(p);box.append(b)});box.classList.add('open')}
+function selectPokemon(p){$('pokemonSearch').value=displayPokemon(p);$('pokemonSuggestions').classList.remove('open');applyPokemon(p)}
+async function translateSpecies(){const unique=[...new Set(pokemonData.map(p=>p.pokemon_name))];let done=0;const queue=[...unique];async function worker(){while(queue.length){const name=queue.shift();try{const r=await fetch('https://pokeapi.co/api/v2/pokemon-species/'+name.toLowerCase().replace(/\s+/g,'-'));if(r.ok){const d=await r.json(),ko=d.names?.find(x=>x.language.name==='ko');if(ko){pokemonKo.set(name,ko.name);localStorage.setItem('pogoPokemonKo',JSON.stringify(Object.fromEntries(pokemonKo)))}}}catch(e){}done++;if(done%30===0)$('dataStatus').textContent=`포켓몬 이름 준비 중 ${done}/${unique.length}`}}await Promise.all(Array.from({length:8},worker));refreshPokemonList();renderPokemonSuggestions()}
+function refreshPokemonList(){const dl=$('pokemonList');dl.innerHTML='';pokemonData.forEach(p=>{const add=v=>{const o=document.createElement('option');o.value=v;dl.append(o)};add(displayPokemon(p));})}
+async function translateMoveNames(names){
+ const unknown=[...new Set(names)].filter(n=>!moveKo.has(n));let idx=0;
+ async function lookup(name){
+  const normalized=norm(name);
+  const manual=Object.entries(manualMoveKo).find(([en])=>norm(en)===normalized);
+  if(manual){moveKo.set(name,manual[1]);return;}
+  const slug=name.toLowerCase().replace(/[’']/g,'').replace(/[_\s]+/g,'-').replace(/\s*\([^)]*\)/g,'').replace(/[^a-z0-9-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+  for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('https://pokeapi.co/api/v2/move/'+slug);if(r.ok){const d=await r.json(),ko=d.names?.find(x=>x.language.name==='ko');if(ko?.name){moveKo.set(name,ko.name);return}}}catch(e){} await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));}
+ }
+ async function worker(){while(idx<unknown.length){const name=unknown[idx++];await lookup(name)}}
+ await Promise.all(Array.from({length:2},worker));localStorage.setItem('pogoMoveKo',JSON.stringify(Object.fromEntries(moveKo)));
+}
+// 사전에 없는 신규 기술도 영어로 노출하거나 무한 로딩하지 않도록 한글 음역 안전망을 둡니다.
+const moveWordKo={dragon:'드래곤',breath:'브레스',force:'포스',palm:'팜',wing:'윙',attack:'어택',fire:'파이어',spin:'스핀',ember:'엠버',scratch:'스크래치',fang:'팽',air:'에어',slash:'슬래시',counter:'카운터',bullet:'불릿',punch:'펀치',power:'파워',up:'업',aura:'오라',shadow:'섀도',ball:'볼',sludge:'슬러지',bomb:'밤',hydro:'하이드로',cannon:'캐논',pump:'펌프',surf:'서프',water:'워터',gun:'건',mud:'머드',shot:'샷',slap:'슬랩',earth:'어스',quake:'퀘이크',rock:'록',slide:'슬라이드',stone:'스톤',edge:'엣지',throw:'스로',frenzy:'프렌지',plant:'플랜트',vine:'바인',whip:'휩',razor:'레이저',leaf:'리프',solar:'솔라',energy:'에너지',thunder:'썬더',shock:'쇼크',volt:'볼트',switch:'스위치',wild:'와일드',charge:'차지',spark:'스파크',metal:'메탈',claw:'클로',steel:'스틸',meteor:'메테오',mash:'매시',iron:'아이언',head:'헤드',flash:'플래시',psycho:'사이코',cut:'컷',confusion:'컨퓨전',zen:'젠',psychic:'사이킥',future:'퓨처',sight:'사이트',boost:'부스트',lick:'릭',hex:'헥스',snarl:'스날',bite:'바이트',brutal:'브루털',swing:'스윙',crunch:'크런치',dark:'다크',pulse:'펄스',tail:'테일',ice:'아이스',shard:'샤드',powder:'파우더',snow:'스노우',frost:'프로스트',beam:'빔',blizzard:'블리자드',wind:'윈드',charm:'참',fairy:'페어리',play:'플레이',rough:'러프',close:'클로즈',combat:'컴뱃',low:'로우',kick:'킥',karate:'가라테',smash:'스매시',dynamic:'다이내믹',focus:'포커스',blast:'블래스트',poison:'포이즌',jab:'잽',sting:'스팅',acid:'애시드',wave:'웨이브',bug:'버그',fury:'퓨리',cutter:'커터',scissor:'시저',buzz:'버즈',brave:'브레이브',bird:'버드',fly:'플라이',flame:'플레임',blaze:'블레이즈',ancient:'에인션트',gem:'젬',magma:'마그마',storm:'스톰',night:'나이트',payback:'페이백',foul:'파울',body:'바디',slam:'슬램',hyper:'하이퍼',weather:'웨더',tackle:'태클',quick:'퀵',take:'테이크',double:'더블',sweep:'스윕',brick:'브릭',break:'브레이크',cross:'크로스',heavy:'헤비',gyro:'자이로',magnet:'마그넷',mirror:'미러',signal:'시그널',seed:'시드',grass:'그래스',knot:'낫',aqua:'아쿠아',jet:'제트',drill:'드릴',run:'런',sand:'샌드',tomb:'툼',high:'하이',horsepower:'홀스파워',zap:'잽',voice:'보이스',moon:'문',kiss:'키스',megahorn:'메가혼',lunge:'런지',pounce:'파운스',pollen:'폴렌',puff:'퍼프',mystical:'미스티컬',origin:'오리진',breaking:'브레이킹',ascent:'어센트',gust:'거스트',present:'프레젠트',transform:'트랜스폼',splash:'스플래시',pound:'파운드',stomp:'스톰프',twister:'트위스터',ominous:'오미너스',synchronoise:'싱크로노이즈',aeroblast:'에어로블라스트',mist:'미스트',acrobatics:'애크러뱃',rollout:'롤아웃',geomancy:'지오맨시',infestation:'인페스테이션',extrasensory:'엑스트라센서리',hidden:'히든',last:'라스트',resort:'리조트',brine:'브라인',sacred:'세이크리드',swift:'스위프트',rage:'레이지',fist:'피스트',triple:'트리플',axel:'악셀',obstruct:'업스트럭트',trailblaze:'트레일블레이즈',psyblade:'사이코블레이드'};
+function fallbackMoveKo(name){
+ const exact=Object.entries(manualMoveKo).find(([en])=>norm(en)===norm(name));if(exact)return exact[1];
+ const words=(name||'').replace(/[_-]/g,' ').replace(/\+\+/g,' 플러스 플러스').split(/\s+/).filter(Boolean);
+ const result=words.map(w=>moveWordKo[w.toLowerCase()]||'').filter(Boolean).join('');
+ return result||'기술명 확인';
+}
+function moveLabel(name){return getMoveKo(name)||fallbackMoveKo(name)}
+function drawChoices(){
+ const fast=[...new Set([...(selectedPokemon?.fast_moves||[]),...(selectedPokemon?.elite_fast_moves||[])])];
+ const charged=[...new Set([...(selectedPokemon?.charged_moves||[]),...(selectedPokemon?.elite_charged_moves||[])])];
+ const render=(boxId,moves,selected,setter)=>{const box=$(boxId);box.innerHTML='';if(!moves.length){box.innerHTML='<div class="hint">선택할 수 있는 기술이 없습니다.</div>';return}moves.forEach(m=>{const b=document.createElement('button');b.textContent=moveLabel(m);b.className=selected===m?'selected':'';b.title=getMoveKo(m)?'':'한글 음역 표기 · 약칭 설정에서 직접 수정할 수 있습니다.';b.onclick=()=>{setter(m);drawChoices();update()};box.append(b)})};
+ render('fastChoices',fast,selectedFast,m=>selectedFast=m);
+ render('charged1Choices',charged,selectedCharge1,m=>selectedCharge1=m);
+ render('charged2Choices',charged,selectedCharge2,m=>selectedCharge2=m);
+}
+async function applyPokemon(p){
+ selectedPokemon=p;selectedFast='';selectedCharge1='';selectedCharge2='';
+ const moves=[...new Set([...(p.fast_moves||[]),...(p.elite_fast_moves||[]),...(p.charged_moves||[]),...(p.elite_charged_moves||[])])];
+ // 기술 목록은 번역 서버와 무관하게 즉시 표시하고 선택 가능하게 함
+ drawChoices();update();
+ translateMoveNames(moves).then(()=>{if(selectedPokemon===p){drawChoices();update()}}).catch(()=>{});
+ const fastCount=new Set([...(p.fast_moves||[]),...(p.elite_fast_moves||[])]).size;
+ const chargedCount=new Set([...(p.charged_moves||[]),...(p.elite_charged_moves||[])]).size;
+ const eliteCount=new Set([...(p.elite_fast_moves||[]),...(p.elite_charged_moves||[])]).size;
+ $('dataStatus').textContent=(pokemonKo.get(p.pokemon_name)||p.pokemon_name)+` · 노말 ${fastCount}개 / 스페셜 ${chargedCount}개 (레거시 포함 ${eliteCount}개)`;
+}
+
+async function loadData(){
+ $('dataStatus').textContent='포켓몬 및 기술 데이터를 확인하는 중...';
+ try{
+  const r=await fetch('https://pogoapi.net/api/v1/current_pokemon_moves.json',{cache:'no-store'});
+  if(!r.ok)throw Error('API response '+r.status);
+  const data=await r.json();if(!Array.isArray(data)||!data.length)throw Error('빈 데이터');
+  pokemonData=data.filter(p=>p&&p.pokemon_name);
+  let signatureAdded=0;
+  for(const p of pokemonData){
+   const extras=signatureExtras(p);
+   if(extras.length){p.charged_moves=Array.isArray(p.charged_moves)?p.charged_moves:[];for(const m of extras)if(!p.charged_moves.includes(m)){p.charged_moves.push(m);signatureAdded++}}
+  }
+  // Melmetal's Dynamic Punch (폭발펀치) was added to GO in 2026; preserve it even if the feed omits it.
+  // Double Iron Bash is its Elite Charged TM legacy move.
+  for(const p of pokemonData.filter(x=>x.pokemon_name==='Melmetal'&&(!x.form||x.form==='Normal'))){
+   p.charged_moves=Array.isArray(p.charged_moves)?p.charged_moves:[];
+   p.elite_charged_moves=Array.isArray(p.elite_charged_moves)?p.elite_charged_moves:[];
+   if(!p.charged_moves.includes('Dynamic Punch'))p.charged_moves.push('Dynamic Punch');
+   if(!p.elite_charged_moves.includes('Double Iron Bash'))p.elite_charged_moves.push('Double Iron Bash');
+  }
+  allFast=[...new Set(pokemonData.flatMap(p=>(p.fast_moves||[]).concat(p.elite_fast_moves||[])))];
+  const unauditedFast=allFast.filter(m=>!auditedFastMoveKo[m]&&!getMoveKo(m));
+  allCharged=[...new Set(pokemonData.flatMap(p=>(p.charged_moves||[]).concat(p.elite_charged_moves||[])))];
+  refreshPokemonList();
+  $('dataStatus').textContent=`포켓몬 ${pokemonData.length}종 · 노말 기술 ${allFast.length}종 · 스페셜 기술 ${allCharged.length}종 확인 완료 · 전용기 보완 ${signatureAdded}건`+(unauditedFast.length?` · 확인 필요 노말 기술 ${unauditedFast.length}종`:'');
+  translateSpecies().then(()=>{if(!selectedPokemon)$('dataStatus').textContent=`포켓몬 ${pokemonData.length}종 · 기술 데이터 준비 완료. 포켓몬을 검색하세요.`}).catch(()=>{});
+ }catch(e){$('dataStatus').textContent='기술 데이터 연결 실패. 인터넷 연결을 확인한 뒤 새로고침해주세요.'}
+}
+$('pokemonSearch').addEventListener('input',renderPokemonSuggestions);
+$('pokemonSearch').addEventListener('focus',renderPokemonSuggestions);
+$('pokemonSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){const p=findPokemon($('pokemonSearch').value);if(p){selectPokemon(p)}else{const first=searchPokemon($('pokemonSearch').value)[0];if(first)selectPokemon(first)}e.preventDefault()}if(e.key==='Escape')$('pokemonSuggestions').classList.remove('open')});
+document.addEventListener('click',e=>{if(!e.target.closest('#pokemonSearch')&&!e.target.closest('#pokemonSuggestions'))$('pokemonSuggestions').classList.remove('open')});
+renderAliases();update();loadData();
+</script>
+</body></html>

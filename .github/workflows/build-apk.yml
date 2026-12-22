@@ -30,6 +30,7 @@ jobs:
           rsync -a --exclude='.git' --exclude='.github' \
             --exclude='www' --exclude='node_modules' \
             --exclude='android' ./ www/
+          npm init -y
           npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           printf '{"appId":"com.pokemon.namegenerator","appName":"포고 이름생성기","webDir":"www"}' > capacitor.config.json
 

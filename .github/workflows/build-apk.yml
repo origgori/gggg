@@ -2,39 +2,47 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Find and extract project
-        run: |
-          mkdir project
-          unzip '*.zip' -d project
-          find project -name settings.gradle -exec dirname {} \; > project_path.txt
-          echo "PROJECT_DIR=$(head -n 1 project_path.txt)" >> $GITHUB_ENV
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: 21
 
-      - name: Setup Android
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
+
+      - name: Prepare web app
+        run: |
+          mkdir www
+          rsync -a --exclude='.git' --exclude='.github' \
+            --exclude='www' --exclude='node_modules' \
+            --exclude='android' ./ www/
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          printf '{"appId":"com.pokemon.namegenerator","appName":"포고 이름생성기","webDir":"www"}' > capacitor.config.json
 
       - name: Build APK
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          cd "$PROJECT_DIR"
-          gradle --no-daemon assembleDebug
+          npx cap add android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: pogo-name-maker-apk
-          path: project/**/app/build/outputs/apk/debug/app-debug.apk
+          name: pokemon-name-generator-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
